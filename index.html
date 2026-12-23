@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Dharmkanta - Auto Camera</title>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --border: #1e293b;
+      --accent: #10b981;
+      --accent-glow: rgba(16, 185, 129, 0.25);
+      --amber: #f59e0b;
+      --blue: #38bdf8;
+      --danger: #ef4444;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 14px; max-width: 520px; margin: auto; }
+
+    .header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 14px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; margin-bottom: 12px;
+    }
+    .header h1 { font-size: 1.05rem; color: var(--accent); display: flex; align-items: center; gap: 8px; }
+    .header p { font-size: 0.72rem; color: var(--muted); }
+    .btn-sm {
+      background: #1e293b; color: var(--text); border: 1px solid #334155;
+      padding: 6px 12px; border-radius: 8px; font-size: 0.78rem; cursor: pointer; font-weight: 600;
+    }
+
+    .steps {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px; margin-bottom: 12px; text-align: center;
+    }
+    .step-item { font-size: 0.68rem; color: var(--muted); }
+    .step-circle {
+      width: 26px; height: 26px; line-height: 26px; margin: 0 auto 4px;
+      border-radius: 50%; background: #1e293b; font-weight: 700; font-size: 0.78rem;
+      border: 1px solid #334155;
+    }
+    .step-item.active .step-circle { background: var(--accent); color: #052e16; box-shadow: 0 0 12px var(--accent-glow); border-color: var(--accent); }
+    .step-item.done .step-circle { background: #065f46; color: #a7f3d0; border-color: var(--accent); }
+    .step-item.active { color: var(--text); font-weight: 600; }
+
+    .banner {
+      background: #172554; border: 1px solid #1e40af; border-radius: 12px;
+      padding: 10px 12px; margin-bottom: 12px; display: flex; align-items: center; gap: 10px;
+    }
+    .banner-icon { font-size: 1.4rem; }
+    .banner-title { font-size: 0.88rem; font-weight: 700; color: var(--amber); }
+    .banner-sub { font-size: 0.74rem; color: #cbd5e1; margin-top: 2px; }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px; margin-bottom: 12px;
+    }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .card-title { font-size: 0.9rem; font-weight: 700; }
+
+    .cam-box {
+      position: relative; width: 100%; height: 230px; background: #020617;
+      border-radius: 10px; overflow: hidden; border: 1px solid #334155;
+      display: flex; align-items: center; justify-content: center; flex-direction: column; text-align: center;
+    }
+    video { width: 100%; height: 100%; object-fit: cover; display: none; }
+    .cam-placeholder { padding: 16px; color: var(--muted); font-size: 0.78rem; }
+    .cam-placeholder span { font-size: 2rem; display: block; margin-bottom: 6px; }
+    .cam-badge {
+      position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,0.75);
+      padding: 4px 8px; border-radius: 6px; font-size: 0.7rem; color: var(--accent);
+      border: 1px solid rgba(16,185,129,0.5); display: none;
+    }
+    .live-dot {
+      position: absolute; top: 8px; right: 8px; background: rgba(16,185,129,0.2);
+      padding: 3px 8px; border-radius: 6px; font-size: 0.68rem; color: var(--accent);
+      font-weight: 700; display: none;
+    }
+
+    .toggle-row {
+      display: flex; justify-content: space-between; align-items: center;
+      background: #0f172a; padding: 10px 12px; border-radius: 10px; margin: 10px 0;
+      border: 1px solid var(--border);
+    }
+    .toggle-row small { display: block; color: var(--muted); font-size: 0.7rem; }
+    .switch { position: relative; display: inline-block; width: 44px; height: 24px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; cursor: pointer; inset: 0; background: #334155;
+      border-radius: 24px; transition: .25s;
+    }
+    .slider:before {
+      position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px;
+      background: white; border-radius: 50%; transition: .25s;
+    }
+    input:checked + .slider { background: var(--accent); }
+    input:checked + .slider:before { transform: translateX(20px); }
+
+    .btn-primary {
+      width: 100%; padding: 11px; border: none; border-radius: 10px;
+      background: var(--accent); color: #052e16; font-weight: 800; font-size: 0.88rem;
+      cursor: pointer; margin-top: 6px;
+    }
+    .btn-secondary {
+      width: 100%; padding: 10px; border: 1px solid #334155; border-radius: 10px;
+      background: #1e293b; color: var(--text); font-weight: 600; font-size: 0.82rem;
+      cursor: pointer; margin-top: 6px;
+    }
+    .btn-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+
+    .weight-display {
+      background: #020617; border: 2px solid #1e293b; border-radius: 12px;
+      padding: 16px 12px; text-align: center; margin-bottom: 10px; position: relative;
+    }
+    .weight-num {
+      font-family: 'Courier New', monospace; font-size: 3.1rem; font-weight: 800;
+      color: #22c55e; letter-spacing: 3px; line-height: 1;
+    }
+    .weight-max { position: absolute; top: 8px; right: 10px; font-size: 0.65rem; color: var(--muted); }
+    .weight-status { font-size: 0.72rem; color: var(--amber); margin-top: 6px; min-height: 16px; }
+    input[type=range] { width: 100%; accent-color: var(--accent); margin: 8px 0; }
+
+    #qr-reader { width: 100%; border-radius: 10px; overflow: hidden; margin-top: 8px; }
+    .note {
+      background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.35);
+      color: #fde68a; font-size: 0.72rem; padding: 8px 10px; border-radius: 8px; margin-bottom: 10px;
+      line-height: 1.4;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.74rem; margin-top: 8px; }
+    th, td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); font-weight: 600; }
+    .empty { text-align: center; color: var(--muted); padding: 14px; font-size: 0.76rem; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div>
+      <h1>● Smart Dharmkanta</h1>
+      <p>Always-On Camera Weighbridge</p>
+    </div>
+    <button class="btn-sm" onclick="resetAll()">Reset</button>
+  </div>
+
+  <div class="steps">
+    <div class="step-item active" id="st-1"><div class="step-circle">1</div>Detect</div>
+    <div class="step-item" id="st-2"><div class="step-circle">2</div>Weight</div>
+    <div class="step-item" id="st-3"><div class="step-circle">3</div>Scan</div>
+    <div class="step-item" id="st-4"><div class="step-circle">4</div>Exit</div>
+  </div>
+
+  <div class="banner" id="banner">
+    <div class="banner-icon" id="bannerIcon">📷</div>
+    <div>
+      <div class="banner-title" id="bannerTitle">Camera Auto-Start Ho Raha Hai...</div>
+      <div class="banner-sub" id="bannerSub">Vehicle camera ke aage aate hi voice aayegi.</div>
+    </div>
+  </div>
+
+  <div class="note" id="httpWarning" style="display:none;">
+    ⚠️ <b>Local file detect hui hai (`content://` ya `file://`):</b> Mobile Chrome local file par camera block karta hai. Live camera test karne ke liye ise local HTTP server (`localhost`) ya <b>HTTPS</b> par open karein.
+  </div>
+
+  <!-- STEP 1: ALWAYS-ON CAMERA & MOTION -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">1. Live Camera & Vehicle Detection</div>
+      <button class="btn-sm" id="camBtn" onclick="startCamera()">Restart Camera</button>
+    </div>
+    <div class="cam-box">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="motionCanvas" width="160" height="120" style="display:none;"></canvas>
+      <div class="live-dot" id="liveDot">● LIVE</div>
+      <div class="cam-badge" id="camBadge">● Vehicle Detected!</div>
+      <div class="cam-placeholder" id="camPlaceholder">
+        <span>📷</span>
+        Camera start ho raha hai...<br>Agar na khule to local server (`localhost`) ya HTTPS par open karein.
+      </div>
+    </div>
+    <div class="toggle-row">
+      <div>
+        <div style="font-size:0.82rem; font-weight:600;">Auto Motion Detection</div>
+        <small>Hamesha ON: Camera ke aage hilne par voice aayegi (6s cooldown)</small>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="motionToggle" checked />
+        <span class="slider"></span>
+      </label>
+    </div>
+    <button class="btn-primary" onclick="unlockAudioAndTest()">1. Audio ON / Vehicle Detect Test</button>
+  </div>
+
+  <!-- STEP 2: WEIGHT -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">2. Live Weight Indicator (kg)</div>
+      <span style="font-size:0.68rem; color:var(--accent); font-weight:700;">LIVE</span>
+    </div>
+    <div class="weight-display">
+      <div class="weight-max">MAX 5000 KG</div>
+      <div class="weight-num" id="weightNum">0000</div>
+      <div class="weight-status" id="weightStatus">Min 200 kg par 2 sec baad auto-lock hoga</div>
+    </div>
+    <input type="range" id="weightSlider" min="0" max="5000" step="50" value="0" oninput="onWeightInput(this.value)" />
+    <div class="btn-row">
+      <button class="btn-sm" onclick="setWeight(0)">0 kg</button>
+      <button class="btn-sm" onclick="setWeight(200)">200 kg</button>
+      <button class="btn-sm" onclick="setWeight(1500)">1500 kg</button>
+    </div>
+  </div>
+
+  <!-- STEP 3: BARCODE -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">3. Vehicle Barcode / QR Scanner</div>
+    </div>
+    <button class="btn-secondary" id="scanBtn" onclick="toggleScanner()">Open Real Barcode Scanner</button>
+    <div id="qr-reader"></div>
+    <button class="btn-primary" style="background:var(--blue); color:#082f49;" onclick="onBarcodeScanned('GJ-01-AB-1234')">
+      Simulate Barcode (GJ-01-AB-1234)
+    </button>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">4. Weighbridge Logs</div>
+      <span style="font-size:0.72rem; color:var(--muted);" id="logCount">0 entries</span>
+    </div>
+    <div id="logArea"><div class="empty">Abhi koi entry save nahi hui hai.</div></div>
+  </div>
+
+<script>
+  let stream = null;
+  let motionInterval = null;
+  let prevFrame = null;
+  let lastTriggerTime = 0;
+  let currentStep = 1;
+  let lockedWeight = 0;
+  let weightTimer = null;
+  let html5QrCode = null;
+  let scannerRunning = false;
+  let logs = [];
+
+  if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+    document.getElementById('httpWarning').style.display = 'block';
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    startCamera();
+  });
+
+  function speakHindi(text) {
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const msg = new SpeechSynthesisUtterance(text);
+    msg.lang = 'hi-IN';
+    msg.rate = 0.95;
+    msg.pitch = 1.0;
+    window.speechSynthesis.speak(msg);
+  }
+
+  function unlockAudioAndTest() {
+    triggerVehicleDetected();
+  }
+
+  function updateStep(step, icon, title, sub) {
+    currentStep = step;
+    for (let i = 1; i <= 4; i++) {
+      const el = document.getElementById('st-' + i);
+      el.classList.remove('active', 'done');
+      if (i < step) el.classList.add('done');
+      else if (i === step) el.classList.add('active');
+    }
+    document.getElementById('bannerIcon').textContent = icon;
+    document.getElementById('bannerTitle').textContent = title;
+    document.getElementById('bannerSub').textContent = sub;
+  }
+
+  async function startCamera() {
+    if (scannerRunning) return;
+    const video = document.getElementById('video');
+    const placeholder = document.getElementById('camPlaceholder');
+    const liveDot = document.getElementById('liveDot');
+
+    if (stream) {
+      stream.getTracks().forEach(t => t.stop());
+      stream = null;
+    }
+
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+        audio: false
+      });
+      video.srcObject = stream;
+      video.style.display = 'block';
+      placeholder.style.display = 'none';
+      liveDot.style.display = 'block';
+      updateStep(1, '📷', 'Camera ON - Ready', 'Vehicle camera ke aage aane ka intezaar hai.');
+      startMotionDetection();
+    } catch (err) {
+      placeholder.innerHTML = '<span>⚠️</span>Camera block hai: ' + err.message + '<br>HTTPS ya localhost par open karein.';
+      updateStep(1, '⚠️', 'Camera Permission Needed', 'Localhost/HTTPS par open karein aur camera Allow karein.');
+    }
+  }
+
+  function startMotionDetection() {
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('motionCanvas');
+    const ctx = canvas.getContext('2d');
+    clearInterval(motionInterval);
+    prevFrame = null;
+
+    motionInterval = setInterval(() => {
+      if (!document.getElementById('motionToggle').checked || !stream || currentStep !== 1) return;
+      if (video.readyState !== 4) return;
+
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const frame = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+
+      if (prevFrame) {
+        let diff = 0;
+        for (let i = 0; i < frame.length; i += 16) {
+          diff += Math.abs(frame[i] - prevFrame[i]);
+        }
+        const avgDiff = diff / (frame.length / 16);
+        const now = Date.now();
+        if (avgDiff > 22 && (now - lastTriggerTime > 6000)) {
+          lastTriggerTime = now;
+          triggerVehicleDetected();
+        }
+      }
+      prevFrame = new Uint8ClampedArray(frame);
+    }, 350);
+  }
+
+  function triggerVehicleDetected() {
+    const badge = document.getElementById('camBadge');
+    badge.style.display = 'block';
+    setTimeout(() => { badge.style.display = 'none'; }, 3500);
+
+    speakHindi('Kripya apni gaadi ko weight bridge par aage badhayein');
+    updateStep(2, '⚖️', 'Waiting for Weight...', 'Gaadi ko weighbridge par chadhayein (minimum 200 kg).');
+  }
+
+  function setWeight(val) {
+    document.getElementById('weightSlider').value = val;
+    onWeightInput(val);
+  }
+
+  function onWeightInput(val) {
+    const w = parseInt(val, 10) || 0;
+    document.getElementById('weightNum').textContent = String(w).padStart(4, '0');
+    const status = document.getElementById('weightStatus');
+
+    clearTimeout(weightTimer);
+
+    if (w < 200) {
+      status.textContent = 'Min 200 kg par 2 sec baad auto-lock hoga';
+      return;
+    }
+
+    status.textContent = 'Weight check ho raha hai... 2 sec rukiye';
+    weightTimer = setTimeout(() => {
+      lockedWeight = w;
+      status.textContent = '✅ Weight Locked: ' + lockedWeight + ' kg';
+      speakHindi('Wajan ' + lockedWeight + ' kilo record ho gaya hai. Kripya barcode scan karein.');
+      updateStep(3, '🏷️', 'Barcode Scan Karein', 'Weight locked (' + lockedWeight + ' kg). Ab vehicle barcode scan karein.');
+    }, 2000);
+  }
+
+  async function toggleScanner() {
+    const btn = document.getElementById('scanBtn');
+    if (scannerRunning && html5QrCode) {
+      await html5QrCode.stop();
+      scannerRunning = false;
+      btn.textContent = 'Open Real Barcode Scanner';
+      startCamera();
+      return;
+    }
+
+    if (stream) {
+      stream.getTracks().forEach(t => t.stop());
+      stream = null;
+      document.getElementById('liveDot').style.display = 'none';
+    }
+
+    try {
+      html5QrCode = new Html5Qrcode('qr-reader');
+      await html5QrCode.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 220, height: 140 } },
+        (decodedText) => {
+          onBarcodeScanned(decodedText);
+          html5QrCode.stop().then(() => {
+            scannerRunning = false;
+            btn.textContent = 'Open Real Barcode Scanner';
+            startCamera();
+          });
+        }
+      );
+      scannerRunning = true;
+      btn.textContent = 'Close Barcode Scanner';
+    } catch (err) {
+      alert('Scanner error: ' + err.message + '\nHTTPS ya localhost par open karke try karein.');
+      startCamera();
+    }
+  }
+
+  function onBarcodeScanned(vehicleNo) {
+    const finalWeight = lockedWeight > 0 ? lockedWeight : parseInt(document.getElementById('weightSlider').value, 10) || 200;
+    const time = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+    logs.unshift({ time, vehicleNo, weight: finalWeight });
+    renderLogs();
+
+    speakHindi('Vehicle number ' + vehicleNo + ' save ho gaya hai. Kripya apni gaadi ko aage utaar lein.');
+    updateStep(4, '✅', 'Exit Ready!', vehicleNo + ' (' + finalWeight + ' kg) save ho gaya. Gaadi utaar lein.');
+
+    setTimeout(() => {
+      document.getElementById('weightSlider').value = 0;
+      document.getElementById('weightNum').textContent = '0000';
+      document.getElementById('weightStatus').textContent = 'Min 200 kg par 2 sec baad auto-lock hoga';
+      lockedWeight = 0;
+      updateStep(1, '📷', 'Camera ON - Ready', 'Agli gaadi ke liye tayar hai.');
+    }, 4500);
+  }
+
+  function renderLogs() {
+    document.getElementById('logCount').textContent = logs.length + ' entries';
+    if (logs.length === 0) {
+      document.getElementById('logArea').innerHTML = '<div class="empty">Abhi koi entry save nahi hui hai.</div>';
+      return;
+    }
+    let html = '<table><thead><tr><th>Time</th><th>Vehicle No</th><th>Weight</th></tr></thead><tbody>';
+    logs.forEach(r => {
+      html += `<tr><td>${r.time}</td><td><b>${r.vehicleNo}</b></td><td style="color:var(--accent);">${r.weight} kg</td></tr>`;
+    });
+    html += '</tbody></table>';
+    document.getElementById('logArea').innerHTML = html;
+  }
+
+  function resetAll() {
+    clearTimeout(weightTimer);
+    lockedWeight = 0;
+    document.getElementById('weightSlider').value = 0;
+    document.getElementById('weightNum').textContent = '0000';
+    document.getElementById('weightStatus').textContent = 'Min 200 kg par 2 sec baad auto-lock hoga';
+    updateStep(1, '📷', 'Camera ON - Ready', 'Vehicle camera ke aage aane ka intezaar hai.');
+    startCamera();
+  }
+</script>
+</body>
+</html>
